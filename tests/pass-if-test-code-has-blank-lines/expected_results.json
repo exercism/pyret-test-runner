@@ -1,0 +1,12 @@
+{
+  "version": 3,
+  "status": "pass",
+  "tests": [
+    {
+      "name": "blank lines around and inside the block",
+      "status": "pass",
+      "test_code": "double(1) is 2\n\ndouble(2) is 4",
+      "task_id": 1
+    }
+  ]
+}
