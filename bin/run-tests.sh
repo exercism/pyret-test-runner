@@ -1,4 +1,4 @@
-#!/usr/bin/env sh
+#!/usr/bin/env bash
 
 # Synopsis:
 # Test the test runner by running it against a predefined set of solutions
@@ -22,7 +22,7 @@ for test_dir in tests/*; do
 
     current_dir=$(pwd)
     bin/run.sh "${test_dir_name}" "${relative_test_dir}" "${relative_test_dir}"
-    cd "${current_dir}"
+    cd "${current_dir}" || exit 1
     # OPTIONAL: Normalize the results file
     # If the results.json file contains information that changes between
     # different test runs (e.g. timing information or paths), you should normalize
@@ -33,10 +33,9 @@ for test_dir in tests/*; do
     #   "${results_file_path}"
 
     echo "${test_dir_name}: comparing results.json to expected_results.json"
-    diff "${results_file_path}" "${expected_results_file_path}"
-    if [ $? -ne 0 ]; then
+    if ! diff "${results_file_path}" "${expected_results_file_path}"; then
         exit_code=1
     fi
 done
 
-exit ${exit_code}
+exit "${exit_code}"

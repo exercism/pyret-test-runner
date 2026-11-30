@@ -1,4 +1,4 @@
-#!/usr/bin/env sh
+#!/usr/bin/env bash
 
 # Synopsis:
 # Run the test runner on a solution.
@@ -16,13 +16,13 @@
 # ./bin/run.sh two-fer path/to/solution/folder/ path/to/output/directory/
 
 # If any required arguments is missing, print the usage and exit
-if [ -z "$1" ] || [ -z "$2" ] || [ -z "$3" ]; then
+if [[ -z "$1" || -z "$2" || -z "$3" ]]; then
     echo "usage: ./bin/run.sh exercise-slug path/to/solution/folder/ path/to/output/directory/"
     exit 1
 fi
 
 slug="$1"
-solution_dir="$2"
+solution_dir=$(realpath "${2%/}")
 output_dir=$(realpath "${3%/}")
 relative_test_file="${slug}-test.arr"
 compiled_test_file="${slug}-test.jarr"
@@ -31,10 +31,10 @@ results_file="${output_dir}/results.json"
 mkdir -p "${output_dir}"
 echo "${slug}: testing..."
 
-# Pyret seems to hang more often if I redirect stderr to stdout. 
+# Pyret seems to hang more often if I redirect stderr to stdout.
 redirect_file=$(mktemp)
 
-cd "${output_dir}"
+cd "${output_dir}" || exit 1
 
 legacy_harness=false
 if grep -q 'data TestRun: test(run, active) end' "${relative_test_file}" 2>/dev/null; then
@@ -42,45 +42,43 @@ if grep -q 'data TestRun: test(run, active) end' "${relative_test_file}" 2>/dev/
     legacy_harness=true
 fi
 
-pyret -q $relative_test_file &> $redirect_file
-test_output=$(cat $redirect_file)
+pyret -q "${relative_test_file}" &> "${redirect_file}"
+test_output=$(cat "${redirect_file}")
 
-rm $redirect_file
+rm "${redirect_file}"
 rm -r "${output_dir}/.pyret"
 
-if [ -f "$compiled_test_file" ]; then
-    rm "$compiled_test_file"
+if [[ -f "${compiled_test_file}" ]]; then
+    rm "${compiled_test_file}"
 fi
 
 if [[ "${legacy_harness}" = true ]]; then
-    mv "${relative_test_file}.bak" "$relative_test_file"
+    mv "${relative_test_file}.bak" "${relative_test_file}"
 fi
 
-cd - > /dev/null
-
+cd - > /dev/null || exit 1
 
 # pyret reports 0 for a syntax error or empty file so we need to check the output closely
-success=$(echo "${test_output}" | grep -c -E "Looks shipshape, (your|all [0-9]+) test[s]* passed")
-error=$(echo "${test_output}" | grep -c -E "Pyret didn't understand your program")
-if [[ $success -gt 0 ]]; then
-    jq -n '{version: 1, status: "pass"}' > ${results_file}
+success=$(printf '%s\n' "${test_output}" | grep -c -E "Looks shipshape, (your|all [0-9]+) test[s]* passed")
+error=$(printf '%s\n' "${test_output}" | grep -c -E "Pyret didn't understand your program")
+if (( success > 0 )); then
+    jq -n '{version: 1, status: "pass"}' > "${results_file}"
 else
-    text_to_remove="file://$(realpath "${2%/}")/"
-
-    sanitized_test_output=$(echo "${test_output}" | sed "s@${text_to_remove}@@g")
+    text_to_remove="file://${solution_dir}/"
+    sanitized_test_output=${test_output//"${text_to_remove}"/}
     if [[ "${legacy_harness}" = false ]]; then
         # Punting on a diagnostic line discrepancy between macOS and Docker for syntax errors
-        sanitized_test_output=$(echo "${sanitized_test_output}" | sed -E '
+        sanitized_test_output=$(printf '%s\n' "${sanitized_test_output}" | sed -E '
           /^There were [0-9]+ potential parses\./d
           /^Parse failed, next token is /d
         ')
     fi
-    sanitized_test_output=$(echo "${sanitized_test_output}" | sed -E '
+    sanitized_test_output=$(printf '%s\n' "${sanitized_test_output}" | sed -E '
       /./,$!d
       s/^[[:space:]]*//
     ')
     status="fail"
-    if [[ $error -gt 0 ]]; then
+    if (( error > 0 )); then
         status="error"
     fi
 
@@ -90,8 +88,8 @@ else
     # colorized_test_output=$(echo "${test_output}" \
     #      | GREP_COLOR='01;31' grep --color=always -E -e '^(ERROR:.*|.*failed)$|$' \
     #      | GREP_COLOR='01;32' grep --color=always -E -e '^.*passed$|$')
-    # jq -n --arg output "${test_output}" '{version: 1, status: "fail", message: $output}' > ${results_file}
-    jq -n --arg output "${sanitized_test_output}" --arg status "${status}" '{version: 1, status: $status, message: $output}' > ${results_file}
+    # jq -n --arg output "${test_output}" '{version: 1, status: "fail", message: $output}' > "${results_file}"
+    jq -n --arg output "${sanitized_test_output}" --arg status "${status}" '{version: 1, status: $status, message: $output}' > "${results_file}"
 fi
 
 echo "${slug}: done"
