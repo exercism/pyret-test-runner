@@ -47,11 +47,11 @@ if [[ -f "${test_file}" ]]; then
     # Make each check block print a marker with its line number before it runs,
     # so that results.jq can tell which block printed what. The marker goes on the
     # header line, so the line numbers that Pyret reports do not change.
-    gawk -v marker="${marker}" '
+    with_markers=$(gawk -v marker="${marker}" '
         /^check([ \t].*)?:[ \t]*$/ { sub(/[ \t]*$/, ""); $0 = $0 " print(\"" marker NR ">>\")" }
         { print }
-    ' "${test_file}" > ../test.arr
-    mv ../test.arr "${test_file}"
+    ' "${test_file}")
+    cat > "${test_file}" <<< "${with_markers}"
 
     # Pyret seems to hang more often if stderr is redirected to stdout.
     pyret -q --checks main --checks-format json "${test_file}" > ../stdout 2> ../stderr

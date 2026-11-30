@@ -1,3 +1,5 @@
+#!/usr/bin/jq -nf
+
 # Turns the output of `pyret --checks-format json` into a version 3 results.json.
 # Arguments: $stdout and $stderr (Pyret's output), $source (the test file's text),
 # $dir (file:// URL of the folder Pyret ran in), $test_file, $exit_code,
