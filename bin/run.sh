@@ -10,7 +10,8 @@
 
 # Output:
 # Writes the test results to a results.json file in the passed-in output directory.
-# The test results are formatted according to the specifications at https://github.com/exercism/docs/blob/main/building/tooling/test-runners/interface.md
+# The test results are formatted according to version 3 of the specification at
+# https://exercism.org/docs/building/tooling/test-runners/interface
 
 # Example:
 # ./bin/run.sh two-fer path/to/solution/folder/ path/to/output/directory/
@@ -21,75 +22,53 @@ if [[ -z "$1" || -z "$2" || -z "$3" ]]; then
     exit 1
 fi
 
+# The platform reads results.json as an unprivileged user, but this script runs
+# as root in the container, so nothing it creates may be readable only by root.
+umask 022
+
 slug="$1"
 solution_dir=$(realpath "${2%/}")
-output_dir=$(realpath "${3%/}")
-relative_test_file="${slug}-test.arr"
-compiled_test_file="${slug}-test.jarr"
-results_file="${output_dir}/results.json"
+mkdir -p "$3"
+results_file="$(realpath "${3%/}")/results.json"
+test_file="${slug}-test.arr"
+filter="$(dirname "$(realpath "$0")")/results.jq"
+marker="<<exercism-check-block-at-line-"
 
-mkdir -p "${output_dir}"
 echo "${slug}: testing..."
 
-# Pyret seems to hang more often if I redirect stderr to stdout.
-redirect_file=$(mktemp)
+# Run in a copy with an unpredictable path, so that Pyret's build files stay out
+# of the solution folder and a solution cannot print results that look like Pyret's.
+work_dir=$(mktemp -d)
+trap 'rm -rf "${work_dir}"' EXIT
+cp -r "${solution_dir}" "${work_dir}/solution"
+cd "${work_dir}/solution" || exit
 
-cd "${output_dir}" || exit 1
+if [[ -f "${test_file}" ]]; then
+    # Make each check block print a marker with its line number before it runs,
+    # so that results.jq can tell which block printed what. The marker goes on the
+    # header line, so the line numbers that Pyret reports do not change.
+    with_markers=$(gawk -v marker="${marker}" '
+        /^check([ \t].*)?:[ \t]*$/ { sub(/[ \t]*$/, ""); $0 = $0 " print(\"" marker NR ">>\")" }
+        { print }
+    ' "${test_file}")
+    cat > "${test_file}" <<< "${with_markers}"
 
-legacy_harness=false
-if grep -q 'data TestRun: test(run, active) end' "${relative_test_file}" 2>/dev/null; then
-    sed -i.bak 's/test(\([^)]*\), false/test(\1, true/' "${relative_test_file}"
-    legacy_harness=true
-fi
-
-pyret -q "${relative_test_file}" &> "${redirect_file}"
-test_output=$(cat "${redirect_file}")
-
-rm "${redirect_file}"
-rm -r "${output_dir}/.pyret"
-
-if [[ -f "${compiled_test_file}" ]]; then
-    rm "${compiled_test_file}"
-fi
-
-if [[ "${legacy_harness}" = true ]]; then
-    mv "${relative_test_file}.bak" "${relative_test_file}"
-fi
-
-cd - > /dev/null || exit 1
-
-# pyret reports 0 for a syntax error or empty file so we need to check the output closely
-success=$(printf '%s\n' "${test_output}" | grep -c -E "Looks shipshape, (your|all [0-9]+) test[s]* passed")
-error=$(printf '%s\n' "${test_output}" | grep -c -E "Pyret didn't understand your program")
-if (( success > 0 )); then
-    jq -n '{version: 1, status: "pass"}' > "${results_file}"
+    # Pyret seems to hang more often if stderr is redirected to stdout.
+    pyret -q --checks main --checks-format json "${test_file}" > ../stdout 2> ../stderr
+    exit_code=$?
 else
-    text_to_remove="file://${solution_dir}/"
-    sanitized_test_output=${test_output//"${text_to_remove}"/}
-    if [[ "${legacy_harness}" = false ]]; then
-        # Punting on a diagnostic line discrepancy between macOS and Docker for syntax errors
-        sanitized_test_output=$(printf '%s\n' "${sanitized_test_output}" | sed -E '
-          /^There were [0-9]+ potential parses\./d
-          /^Parse failed, next token is /d
-        ')
-    fi
-    sanitized_test_output=$(printf '%s\n' "${sanitized_test_output}" | sed -E '
-      /./,$!d
-      s/^[[:space:]]*//
-    ')
-    status="fail"
-    if (( error > 0 )); then
-        status="error"
-    fi
-
-    # OPTIONAL: Manually add colors to the output to help scanning the output for errors
-    # If the test output does not contain colors to help identify failing (or passing)
-    # tests, it can be helpful to manually add colors to the output
-    # colorized_test_output=$(echo "${test_output}" \
-    #      | GREP_COLOR='01;31' grep --color=always -E -e '^(ERROR:.*|.*failed)$|$' \
-    #      | GREP_COLOR='01;32' grep --color=always -E -e '^.*passed$|$')
-    # jq -n --arg output "${test_output}" '{version: 1, status: "fail", message: $output}' > "${results_file}"
-    jq -n --arg output "${sanitized_test_output}" --arg status "${status}" '{version: 1, status: $status, message: $output}' > "${results_file}"
+    echo "no test file found (expected ${test_file})" > ../stderr
+    touch ../stdout "${test_file}"
+    exit_code=1
 fi
+
+jq -n -f "${filter}" \
+    --rawfile stdout ../stdout \
+    --rawfile stderr ../stderr \
+    --rawfile source "${test_file}" \
+    --arg dir "file://${PWD}/" \
+    --arg test_file "${test_file}" \
+    --arg marker "${marker}" \
+    --argjson exit_code "${exit_code}" > "${results_file}"
 
 echo "${slug}: done"

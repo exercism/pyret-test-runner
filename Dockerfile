@@ -11,9 +11,11 @@ COPY package.json package-lock.json .npmrc ./
 
 # install packages required to run the tests:
 # - bash: bin/run.sh and bin/run-tests.sh are bash scripts
+# - gawk: adds markers to the test file
 # - jq: writes results.json
 RUN apk add --no-cache \
     bash \
+    gawk \
     jq && \
     npm ci --ignore-scripts --no-audit --no-fund && \
     npm cache clean --force && \

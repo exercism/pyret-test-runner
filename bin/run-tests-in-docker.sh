@@ -11,6 +11,7 @@
 
 # Example:
 # ./bin/run-tests-in-docker.sh
+# ./bin/run-tests-in-docker.sh update  # first copies each results.json to expected_results.json
 
 # Stop executing when a command returns a non-zero return code
 set -e
@@ -27,4 +28,4 @@ docker run \
     --mount type=tmpfs,dst=/tmp \
     --workdir /opt/test-runner \
     --entrypoint /opt/test-runner/bin/run-tests.sh \
-    exercism/test-runner
+    exercism/test-runner "$@"

@@ -1,0 +1,11 @@
+{
+  "version": 3,
+  "status": "pass",
+  "tests": [
+    {
+      "name": "double doubles",
+      "status": "pass",
+      "test_code": "double(3) is 6"
+    }
+  ]
+}
