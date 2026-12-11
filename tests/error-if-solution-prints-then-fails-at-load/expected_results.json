@@ -1,0 +1,5 @@
+{
+  "version": 3,
+  "status": "error",
+  "message": "about to fail\n\nThe run ended in error:\n\nthis solution fails while loading\nPyret stack:\n  error-if-solution-prints-then-fails-at-load.arr: line 10, column 0"
+}
