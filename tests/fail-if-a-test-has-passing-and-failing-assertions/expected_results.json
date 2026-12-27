@@ -1,0 +1,12 @@
+{
+  "version": 3,
+  "status": "fail",
+  "tests": [
+    {
+      "name": "double doubles",
+      "status": "fail",
+      "message": "line 7, column 2: failed because:\n\nValues not equal 5 6\n\nline 8, column 2: failed because:\n\nValues not equal 2 0",
+      "test_code": "double(2) is 4\ndouble(3) is 6\ndouble(0) is 0"
+    }
+  ]
+}

@@ -10,6 +10,7 @@
 
 # Example:
 # ./bin/run-tests.sh
+# ./bin/run-tests.sh update  # first copies each results.json to expected_results.json
 
 exit_code=0
 # Iterate over all test directories
@@ -22,7 +23,7 @@ for test_dir in tests/*; do
 
     current_dir=$(pwd)
     bin/run.sh "${test_dir_name}" "${relative_test_dir}" "${relative_test_dir}"
-    cd "${current_dir}" || exit 1
+    cd "${current_dir}" || exit
     # OPTIONAL: Normalize the results file
     # If the results.json file contains information that changes between
     # different test runs (e.g. timing information or paths), you should normalize
@@ -33,7 +34,8 @@ for test_dir in tests/*; do
     #   "${results_file_path}"
 
     echo "${test_dir_name}: comparing results.json to expected_results.json"
-    if ! diff "${results_file_path}" "${expected_results_file_path}"; then
+    [[ $1 == update ]] && cp "${results_file_path}" "${expected_results_file_path}"
+    if ! diff "${expected_results_file_path}" "${results_file_path}"; then
         exit_code=1
     fi
 done

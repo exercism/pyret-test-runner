@@ -1,0 +1,18 @@
+{
+  "version": 3,
+  "status": "pass",
+  "tests": [
+    {
+      "name": "first block",
+      "status": "pass",
+      "test_code": "returns-true() is true",
+      "output": "loading the solution\nin returns-true\n"
+    },
+    {
+      "name": "second block",
+      "status": "pass",
+      "test_code": "returns-true() is true",
+      "output": "in returns-true\n"
+    }
+  ]
+}

@@ -11,10 +11,10 @@ COPY package.json package-lock.json .npmrc ./
 
 # install packages required to run the tests:
 # - bash: bin/run.sh and bin/run-tests.sh are bash scripts
-# - jq: writes results.json
+# - python3: bin/run.py runs Pyret and writes results.json
 RUN apk add --no-cache \
     bash \
-    jq && \
+    python3 && \
     npm ci --ignore-scripts --no-audit --no-fund && \
     npm cache clean --force && \
     # purposefully not including these two expected dependencies
