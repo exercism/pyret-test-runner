@@ -81,11 +81,17 @@ def truncate_output(text):
     return text[:MAX_OUTPUT_CHARS - len(OUTPUT_TRUNCATED)] + OUTPUT_TRUNCATED
 
 
+def block_lines(block):
+    """Returns a check block's first and last line numbers, or (0, 0) if its location is unusable."""
+    match = LOCATION.search(block.get("loc", "")) if isinstance(block, dict) else None
+    return (int(match.group(1)), int(match.group(2))) if match else (0, 0)
+
+
 def to_test(block, lines, outputs, base_url):
     """Turns Pyret's result for one check block into a test of results.json."""
-    first, last = (int(number) for number in LOCATION.search(block["loc"]).groups())
+    first, last = block_lines(block)
     # The lines between the block's header and its `end`.
-    body = lines[first:last - 1]
+    body = lines[first:last - 1] if first else []
     task_ids = [int(match.group(1)) for match in map(TASK.fullmatch, body) if match]
     code = [line for line in body if not TASK.fullmatch(line)]
     indent = min((len(line) - len(line.lstrip()) for line in code if line.strip()), default=0)
@@ -135,10 +141,11 @@ def results(exit_code, stdout, stderr, lines, test_file, base_url):
         blocks = []
     if not isinstance(blocks, list) or not blocks:
         return {"features": FEATURES, "status": "error", "message": f"No tests were found in {test_file}."}
-    blocks.reverse()
+    # List the tests in the order they appear in the test file (blocks without a location last).
+    blocks.sort(key=lambda block: block_lines(block)[0] or sys.maxsize)
     outputs = dict(printed)
     # What was printed while the solution and test file were loading goes with the first block.
-    first_line = LOCATION.search(blocks[0]["loc"]).group(1)
+    first_line = str(block_lines(blocks[0])[0])
     outputs[first_line] = loading + outputs.get(first_line, "")
     tests = [to_test(block, lines, outputs, base_url) for block in blocks]
     status = "pass" if all(test["status"] == "pass" for test in tests) else "fail"
