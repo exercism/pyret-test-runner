@@ -1,0 +1,17 @@
+{
+  "features": {
+    "tests": [
+      "results_per_test",
+      "task_ids"
+    ]
+  },
+  "status": "pass",
+  "tests": [
+    {
+      "name": "double doubles",
+      "status": "pass",
+      "test_code": "double(3) is 6",
+      "output": "<<exercism-check-block-at-line-1>>"
+    }
+  ]
+}

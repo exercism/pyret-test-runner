@@ -10,6 +10,7 @@ https://exercism.org/docs/building/tooling/test-runners/interface
 import json
 import os
 import re
+import secrets
 import shutil
 import subprocess
 import sys
@@ -19,8 +20,9 @@ from pathlib import Path
 FEATURES = {"tests": ["results_per_test", "task_ids"]}
 
 # Each check block prints MARKER, its line number and MARKER_END before it runs,
-# so that we can tell which block printed what.
-MARKER = "<<exercism-check-block-at-line-"
+# so that we can tell which block printed what. The random token stops a solution's
+# own output from imitating a marker.
+MARKER = f"<<exercism-check-block-at-line-{secrets.token_hex(8)}-"
 MARKER_END = ">>"
 CHECK_HEADER = re.compile(r"check([ \t].*)?:[ \t]*")
 LEGACY_HARNESS = "data TestRun: test(run, active) end"
@@ -122,14 +124,18 @@ def results(exit_code, stdout, stderr, lines, test_file, base_url):
     *before, pyret_results = stdout.split(start)
     # What was printed before the first check block ran, then what each block printed.
     loading, *printed = (start.join(before) if before else stdout).split(MARKER)
-    printed = [text.split(MARKER_END, 1) for text in printed]
+    # A marker without its closing MARKER_END carries no output.
+    outputs = {}
+    for text in printed:
+        number, _, output = text.partition(MARKER_END)
+        outputs[number] = output
 
     # Pyret exits with 0 if all checks passed and with 4 if some did not.
     if exit_code not in (0, 4) or not before:
         # Without any check blocks Pyret prints an empty object instead of a file entry.
         if exit_code in (0, 4) and stdout.rstrip().endswith("{}"):
             return {"features": FEATURES, "status": "error", "message": f"No tests were found in {test_file}."}
-        output = loading + "".join(text for _, text in printed)
+        output = loading + "".join(outputs.values())
         messages = [clean(text, base_url) for text in (output, stderr)]
         message = "\n\n".join(text for text in messages if text)
         return {"features": FEATURES, "status": "error", "message": truncate_message(message)}
@@ -143,7 +149,6 @@ def results(exit_code, stdout, stderr, lines, test_file, base_url):
         return {"features": FEATURES, "status": "error", "message": f"No tests were found in {test_file}."}
     # List the tests in the order they appear in the test file (blocks without a location last).
     blocks.sort(key=lambda block: block_lines(block)[0] or sys.maxsize)
-    outputs = dict(printed)
     # What was printed while the solution and test file were loading goes with the first block.
     first_line = str(block_lines(blocks[0])[0])
     outputs[first_line] = loading + outputs.get(first_line, "")
