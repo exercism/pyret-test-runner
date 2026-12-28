@@ -34,6 +34,22 @@ MAX_OUTPUT_CHARS = 500  # set by the interface
 OUTPUT_TRUNCATED = "\nOutput was truncated. Please limit to 500 chars"
 MAX_MESSAGE_BYTES = int(os.environ.get("MAX_MESSAGE_BYTES", 65535))
 MESSAGE_TRUNCATED = "\n[output truncated]"
+# Keep at most this many bytes from each end of captured stdout and stderr, so that
+# a solution which prints without limit cannot use up memory.
+MAX_CAPTURE_BYTES = 1024 * 1024
+
+
+def read_captured(path, limit=MAX_CAPTURE_BYTES):
+    """Reads a captured stream as text, decoded leniently and bounded to its first and last limit bytes."""
+    size = path.stat().st_size
+    with open(path, "rb") as captured:
+        if size <= 2 * limit:
+            data = captured.read()
+        else:
+            head = captured.read(limit)
+            captured.seek(size - limit)
+            data = head + b"\n[output truncated]\n" + captured.read(limit)
+    return data.decode("utf-8", errors="replace")
 
 
 def prepare_test_file(path):
@@ -60,7 +76,7 @@ def run_pyret(test_file, solution_dir, work_dir):
             ["pyret", "-q", "--checks", "main", "--checks-format", "json", test_file],
             cwd=solution_dir, stdout=out, stderr=err, check=False,
         ).returncode
-    return exit_code, stdout.read_text(encoding="utf-8"), stderr.read_text(encoding="utf-8")
+    return exit_code, read_captured(stdout), read_captured(stderr)
 
 
 def clean(text, base_url):

@@ -32,6 +32,8 @@ If the run ends in error, what was printed comes before the error in `message`.
 
 Messages longer than `MAX_MESSAGE_BYTES` bytes (an environment variable, 65535 by default) are cut off and end with `[output truncated]`.
 
+Captured stdout and stderr are decoded with replacement characters, and only their first and last 1 MiB are kept.
+
 ## Run the test runner on an exercise using Docker
 
 _This script is provided for testing purposes, as it mimics how test runners run in Exercism's production environment._
