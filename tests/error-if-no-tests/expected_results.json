@@ -1,0 +1,10 @@
+{
+  "features": {
+    "tests": [
+      "results_per_test",
+      "task_ids"
+    ]
+  },
+  "status": "error",
+  "message": "No tests were found in error-if-no-tests-test.arr."
+}

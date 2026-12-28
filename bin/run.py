@@ -120,12 +120,21 @@ def results(exit_code, stdout, stderr, lines, test_file, base_url):
 
     # Pyret exits with 0 if all checks passed and with 4 if some did not.
     if exit_code not in (0, 4) or not before:
+        # Without any check blocks Pyret prints an empty object instead of a file entry.
+        if exit_code in (0, 4) and stdout.rstrip().endswith("{}"):
+            return {"features": FEATURES, "status": "error", "message": f"No tests were found in {test_file}."}
         output = loading + "".join(text for _, text in printed)
         messages = [clean(text, base_url) for text in (output, stderr)]
         message = "\n\n".join(text for text in messages if text)
         return {"features": FEATURES, "status": "error", "message": truncate_message(message)}
 
-    (blocks,) = json.loads(start + pyret_results).values()
+    try:
+        parsed = json.loads(start + pyret_results)
+        (blocks,) = parsed.values() if isinstance(parsed, dict) else ([],)
+    except ValueError:
+        blocks = []
+    if not isinstance(blocks, list) or not blocks:
+        return {"features": FEATURES, "status": "error", "message": f"No tests were found in {test_file}."}
     blocks.reverse()
     outputs = dict(printed)
     # What was printed while the solution and test file were loading goes with the first block.
