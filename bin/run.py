@@ -3,7 +3,7 @@
 
 Usage: run.py exercise-slug path/to/solution/folder/ path/to/output/directory/
 
-The results follow version 3 of the specification at
+The results follow the specification at
 https://exercism.org/docs/building/tooling/test-runners/interface
 """
 
@@ -15,6 +15,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+FEATURES = {"tests": ["results_per_test", "task_ids"]}
 
 # Each check block prints MARKER, its line number and MARKER_END before it runs,
 # so that we can tell which block printed what.
@@ -121,7 +123,7 @@ def results(exit_code, stdout, stderr, lines, test_file, base_url):
         output = loading + "".join(text for _, text in printed)
         messages = [clean(text, base_url) for text in (output, stderr)]
         message = "\n\n".join(text for text in messages if text)
-        return {"version": 3, "status": "error", "message": truncate_message(message)}
+        return {"features": FEATURES, "status": "error", "message": truncate_message(message)}
 
     (blocks,) = json.loads(start + pyret_results).values()
     blocks.reverse()
@@ -131,7 +133,7 @@ def results(exit_code, stdout, stderr, lines, test_file, base_url):
     outputs[first_line] = loading + outputs.get(first_line, "")
     tests = [to_test(block, lines, outputs, base_url) for block in blocks]
     status = "pass" if all(test["status"] == "pass" for test in tests) else "fail"
-    return {"version": 3, "status": status, "tests": tests}
+    return {"features": FEATURES, "status": status, "tests": tests}
 
 
 def main(slug, solution_dir, output_dir):
