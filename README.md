@@ -17,7 +17,7 @@ Besides Pyret, the runner needs `bash` and `python3`.
 
 ## Results
 
-The results follow [version 3 of the test runner interface][interface].
+The results follow [the test runner interface][interface].
 Each `check` block in `<exercise-slug>-test.arr` is reported as one test; an unnamed block is called `check-block-N`.
 `bin/run.sh` starts `bin/run.py`, which asks Pyret for its check results as JSON and turns them into `results.json`.
 

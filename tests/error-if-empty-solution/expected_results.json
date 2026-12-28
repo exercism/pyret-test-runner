@@ -1,5 +1,10 @@
 {
-  "version": 3,
+  "features": {
+    "tests": [
+      "results_per_test",
+      "task_ids"
+    ]
+  },
   "status": "error",
   "message": "The name `returns-true` at error-if-empty-solution-test.arr:6:2-6:14 is unbound. It is used but not previously defined.  You may need to run the program, or check dashes and capitalization in the name.\n\nThere were compilation errors"
 }

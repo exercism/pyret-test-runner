@@ -10,7 +10,7 @@
 
 # Output:
 # Writes the test results to a results.json file in the passed-in output directory.
-# The test results are formatted according to version 3 of the specification at
+# The test results are formatted according to the specification at
 # https://exercism.org/docs/building/tooling/test-runners/interface
 
 # Example:
