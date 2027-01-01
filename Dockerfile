@@ -1,5 +1,5 @@
 # Node 26 is the current LTS line (node:lts-alpine); dependabot bumps the patch version.
-FROM node:26.13.1-alpine3.24@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5
+FROM node:26.15.1-alpine3.24@sha256:dd6f241b9c59c6b93629e3b597f4581a834bce342b9834a68cd6cb264abe113f
 
 ENV PYRET_COMPILER=ts
 ENV NODE_OPTIONS="--localstorage-file=/tmp/node-localstorage"
