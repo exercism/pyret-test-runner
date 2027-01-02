@@ -10,6 +10,7 @@ https://exercism.org/docs/building/tooling/test-runners/interface
 import json
 import os
 import re
+import secrets
 import shutil
 import subprocess
 import sys
@@ -19,8 +20,9 @@ from pathlib import Path
 FEATURES = {"tests": ["results_per_test", "task_ids"]}
 
 # Each check block prints MARKER, its line number and MARKER_END before it runs,
-# so that we can tell which block printed what.
-MARKER = "<<exercism-check-block-at-line-"
+# so that we can tell which block printed what. The random token stops a solution's
+# own output from imitating a marker.
+MARKER = f"<<exercism-check-block-at-line-{secrets.token_hex(8)}-"
 MARKER_END = ">>"
 CHECK_HEADER = re.compile(r"check([ \t].*)?:[ \t]*")
 LEGACY_HARNESS = "data TestRun: test(run, active) end"
@@ -32,6 +34,22 @@ MAX_OUTPUT_CHARS = 500  # set by the interface
 OUTPUT_TRUNCATED = "\nOutput was truncated. Please limit to 500 chars"
 MAX_MESSAGE_BYTES = int(os.environ.get("MAX_MESSAGE_BYTES", 65535))
 MESSAGE_TRUNCATED = "\n[output truncated]"
+# Keep at most this many bytes from each end of captured stdout and stderr, so that
+# a solution which prints without limit cannot use up memory.
+MAX_CAPTURE_BYTES = 1024 * 1024
+
+
+def read_captured(path, limit=MAX_CAPTURE_BYTES):
+    """Reads a captured stream as text, decoded leniently and bounded to its first and last limit bytes."""
+    size = path.stat().st_size
+    with open(path, "rb") as captured:
+        if size <= 2 * limit:
+            data = captured.read()
+        else:
+            head = captured.read(limit)
+            captured.seek(size - limit)
+            data = head + b"\n[output truncated]\n" + captured.read(limit)
+    return data.decode("utf-8", errors="replace")
 
 
 def prepare_test_file(path):
@@ -58,7 +76,7 @@ def run_pyret(test_file, solution_dir, work_dir):
             ["pyret", "-q", "--checks", "main", "--checks-format", "json", test_file],
             cwd=solution_dir, stdout=out, stderr=err, check=False,
         ).returncode
-    return exit_code, stdout.read_text(encoding="utf-8"), stderr.read_text(encoding="utf-8")
+    return exit_code, read_captured(stdout), read_captured(stderr)
 
 
 def clean(text, base_url):
@@ -81,11 +99,17 @@ def truncate_output(text):
     return text[:MAX_OUTPUT_CHARS - len(OUTPUT_TRUNCATED)] + OUTPUT_TRUNCATED
 
 
+def block_lines(block):
+    """Returns a check block's first and last line numbers, or (0, 0) if its location is unusable."""
+    match = LOCATION.search(block.get("loc", "")) if isinstance(block, dict) else None
+    return (int(match.group(1)), int(match.group(2))) if match else (0, 0)
+
+
 def to_test(block, lines, outputs, base_url):
     """Turns Pyret's result for one check block into a test of results.json."""
-    first, last = (int(number) for number in LOCATION.search(block["loc"]).groups())
+    first, last = block_lines(block)
     # The lines between the block's header and its `end`.
-    body = lines[first:last - 1]
+    body = lines[first:last - 1] if first else []
     task_ids = [int(match.group(1)) for match in map(TASK.fullmatch, body) if match]
     code = [line for line in body if not TASK.fullmatch(line)]
     indent = min((len(line) - len(line.lstrip()) for line in code if line.strip()), default=0)
@@ -116,20 +140,33 @@ def results(exit_code, stdout, stderr, lines, test_file, base_url):
     *before, pyret_results = stdout.split(start)
     # What was printed before the first check block ran, then what each block printed.
     loading, *printed = (start.join(before) if before else stdout).split(MARKER)
-    printed = [text.split(MARKER_END, 1) for text in printed]
+    # A marker without its closing MARKER_END carries no output.
+    outputs = {}
+    for text in printed:
+        number, _, output = text.partition(MARKER_END)
+        outputs[number] = output
 
     # Pyret exits with 0 if all checks passed and with 4 if some did not.
     if exit_code not in (0, 4) or not before:
-        output = loading + "".join(text for _, text in printed)
+        # Without any check blocks Pyret prints an empty object instead of a file entry.
+        if exit_code in (0, 4) and stdout.rstrip().endswith("{}"):
+            return {"features": FEATURES, "status": "error", "message": f"No tests were found in {test_file}."}
+        output = loading + "".join(outputs.values())
         messages = [clean(text, base_url) for text in (output, stderr)]
         message = "\n\n".join(text for text in messages if text)
         return {"features": FEATURES, "status": "error", "message": truncate_message(message)}
 
-    (blocks,) = json.loads(start + pyret_results).values()
-    blocks.reverse()
-    outputs = dict(printed)
+    try:
+        parsed = json.loads(start + pyret_results)
+        (blocks,) = parsed.values() if isinstance(parsed, dict) else ([],)
+    except ValueError:
+        blocks = []
+    if not isinstance(blocks, list) or not blocks:
+        return {"features": FEATURES, "status": "error", "message": f"No tests were found in {test_file}."}
+    # List the tests in the order they appear in the test file (blocks without a location last).
+    blocks.sort(key=lambda block: block_lines(block)[0] or sys.maxsize)
     # What was printed while the solution and test file were loading goes with the first block.
-    first_line = LOCATION.search(blocks[0]["loc"]).group(1)
+    first_line = str(block_lines(blocks[0])[0])
     outputs[first_line] = loading + outputs.get(first_line, "")
     tests = [to_test(block, lines, outputs, base_url) for block in blocks]
     status = "pass" if all(test["status"] == "pass" for test in tests) else "fail"

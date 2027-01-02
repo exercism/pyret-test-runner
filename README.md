@@ -18,7 +18,7 @@ Besides Pyret, the runner needs `bash` and `python3`.
 ## Results
 
 The results follow [the test runner interface][interface].
-Each `check` block in `<exercise-slug>-test.arr` is reported as one test; an unnamed block is called `check-block-N`.
+Each `check` block in `<exercise-slug>-test.arr` is reported as one test; an unnamed block is called `check-block-N`. A test file with no check blocks gives an `error` result.
 `bin/run.sh` starts `bin/run.py`, which asks Pyret for its check results as JSON and turns them into `results.json`.
 
 A comment line `## task N` inside a check block links the test to task `N` of a concept exercise (`task_id`).
@@ -31,6 +31,8 @@ What is printed while the solution and test file load goes with the first test.
 If the run ends in error, what was printed comes before the error in `message`.
 
 Messages longer than `MAX_MESSAGE_BYTES` bytes (an environment variable, 65535 by default) are cut off and end with `[output truncated]`.
+
+Captured stdout and stderr are decoded with replacement characters, and only their first and last 1 MiB are kept.
 
 ## Run the test runner on an exercise using Docker
 
